@@ -16,7 +16,7 @@ import { Columna, Tabla } from '../ui/tabla';
     </header>
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     <section class="bloque">
-      @if (!filas()) { <p class="tenue">Cargando…</p> }
+      @if (!filas()) { <p class="tenue">{{ error() ? 'No se pudo cargar la lista.' : 'Cargando…' }}</p> }
       @else if (!sujetos().length) { <p class="vacio">Primero registra la entidad que vas a auditar. <a routerLink="/sujetos">Ir a riesgo fiscal</a></p> }
       @else if (!filas()!.length) { <p class="vacio">Aún no hay auditorías.</p> }
       @else { <app-tabla [filas]="filas()!" [columnas]="columnas()" [abrible]="true" (abrir)="ir($event)" /> }

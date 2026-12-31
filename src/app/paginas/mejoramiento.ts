@@ -61,7 +61,10 @@ export class Mejoramiento {
     } catch (e) { this.error.set(mensaje(e)); }
   }
   protected async editar(f?: any) {
-    const campos = accion(this.hallazgos().map((h) => ({ valor: h.id, texto: h.titulo })));
+    const opciones = this.hallazgos().map((h) => ({ valor: h.id, texto: h.titulo }));
+    // El hallazgo pudo desvirtuarse después de crear la acción.
+    if (f && !opciones.some((o) => o.valor === f.hallazgoId)) opciones.push({ valor: f.hallazgoId, texto: f.hallazgo });
+    const campos = accion(opciones);
     if (!this.s.puedeEditar()) return this.dlg.ver('Acción de mejoramiento', campos, f);
     const r = await this.dlg.formulario({
       titulo: f ? 'Acción de mejoramiento' : 'Agregar acción', valor: f,

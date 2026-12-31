@@ -16,7 +16,7 @@ import { Columna, Tabla } from '../ui/tabla';
     </header>
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     <section class="bloque">
-      @if (!filas()) { <p class="tenue">Cargando…</p> }
+      @if (!filas()) { <p class="tenue">{{ error() ? 'No se pudo cargar la lista.' : 'Cargando…' }}</p> }
       @else if (!filas()!.length) { <p class="vacio">Aún no hay entidades. Agrega la primera y califica sus recursos, hallazgos y control micro.</p> }
       @else {
         <div class="bloque-cab"><div class="campo"><label for="b">Buscar</label><input id="b" type="search" placeholder="Nombre, NIT o municipio" [value]="busca()" (input)="busca.set($any($event.target).value)" /></div></div>
