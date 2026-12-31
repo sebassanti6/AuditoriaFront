@@ -85,10 +85,11 @@ export class Detalle {
   protected readonly sujeto = signal<any>(null);
   protected readonly ev = signal<any>(null);
   protected readonly cuenta = signal<Record<string, any[]>>({});
+  protected readonly catalogo = signal<any[]>([]);
   protected readonly error = signal('');
   protected readonly fijos = computed(() => ({ auditoriaId: this.a().id }));
   protected readonly macro = computed(() => (this.a().tipo === 'AFGR' ? {} : { macroproceso: this.a().tipo === 'AD' ? 'desempeno' : 'cumplimiento' }));
-  protected readonly camposRiesgo = computed(() => C.riesgo(this.a().tipo));
+  protected readonly camposRiesgo = computed(() => C.riesgo(this.a().tipo, this.catalogo()));
   private readonly nombreEv = computed(() => ({ AFGR: 'Opinión y fenecimiento', AC: 'Concepto', AD: 'Desempeño', AEF: 'Denuncia y pasos' })[this.a()?.tipo as string] ?? '');
   protected readonly pestanas = computed(() => [['resumen', 'Resumen'], ['riesgos', 'Riesgos'], ['criterios', 'Normas'], ['evaluacion', this.nombreEv().split(' ')[0]], ['hallazgos', 'Hallazgos'], ['papeles', 'Papeles de trabajo'], ['mesas', 'Mesas'], ['calidad', 'Calidad'], ['informes', 'Informes']]);
   protected readonly pasos = computed(() => {
@@ -108,7 +109,7 @@ export class Detalle {
   protected readonly colRiesgos = computed<Columna[]>(() => {
     const c = (f: any) => this.ev()?.riesgos?.[f.id];
     return [
-      { l: 'Proceso', v: (f) => f.proceso, sub: (f) => [f.descripcion, f.fraude ? 'Riesgo de fraude.' : ''].filter(Boolean).join(' ') },
+      { l: 'Proceso', v: (f) => f.proceso, sub: (f) => [f.descripcion, f.puntoFiscal ? `Riesgo fiscal: ${this.catalogo().find((x) => x.id === f.puntoFiscal)?.texto ?? ''}.` : '', f.fraude ? 'Riesgo de fraude.' : ''].filter(Boolean).join(' ') },
       { l: 'Riesgo inherente', v: (f) => c(f)?.inherente, chip: true },
       { l: 'Diseño del control', v: (f) => c(f)?.disenoNivel ?? 'Sin calificar', chip: true, sub: (f) => f.control || 'Sin control' },
       { l: 'Riesgo combinado', v: (f) => c(f)?.combinado ?? 'Sin calificar', chip: true },
@@ -119,6 +120,7 @@ export class Detalle {
   protected readonly colMemorias: Columna[] = [{ l: 'Tema', v: (f) => f.tema }, { l: 'Fecha', v: (f) => fecha(f.fecha) }, { l: 'Asistentes', v: (f) => f.asistentes || '-' }, { l: 'Compromisos', v: (f) => f.compromisos || '-' }];
 
   constructor() {
+    this.api.get<any[]>('/riesgos-fiscales').then((l) => this.catalogo.set(l), () => undefined);
     effect(() => { const id = this.id(); untracked(() => void this.cargar(id)); });
     effect(() => { if (this.seccion() === 'resumen') untracked(() => this.a() && void this.contar()); });
   }

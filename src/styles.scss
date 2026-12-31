@@ -78,6 +78,7 @@ input:not([type=checkbox], [type=file]), select, textarea { font: inherit; color
 textarea { resize: vertical; field-sizing: content; min-height: 84px; max-height: 320px; }
 input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--marca); flex: none; margin: 2px 0 0; }
 .marca { display: flex; gap: .6rem; align-items: flex-start; padding: .35rem 0; cursor: pointer; }
+.varios { border: 0; padding: 0; margin: 0; min-width: 0; legend { padding: 0; font-weight: 600; } .marca { font-weight: 400; padding: .25rem 0; } > label:not(.marca) { display: block; margin-top: .5rem; } }
 .seccion { border-top: 1px solid var(--linea); padding-top: 1rem; margin-top: .3rem; &:first-child { border: 0; padding: 0; margin: 0; } }
 dialog { border: 0; border-radius: 10px; padding: 0; width: min(760px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); color: inherit; box-shadow: 0 20px 60px rgb(10 30 25 / .3); overflow: hidden;
   &.corto { width: min(460px, calc(100vw - 2rem)); } &::backdrop { background: rgb(14 28 24 / .5); }
@@ -115,6 +116,7 @@ dialog { border: 0; border-radius: 10px; padding: 0; width: min(760px, calc(100v
 }
 @media (max-width: 560px) { .campos { grid-template-columns: minmax(0, 1fr); } .marco > main { padding-top: 1.2rem; } }
 @media print {
+  app-contratos:has(.hoja) > :not(app-hoja) { display: none !important; }
   body { background: #fff; } aside, .barra-movil, .no-imprimir, .pestanas, .cab, .cinta, .migas, app-dialogo { display: none !important; }
   .marco { display: block; } .marco > main { padding: 0; max-width: none; } .hoja { border: 0; padding: 0; max-width: none; overflow: visible; } h2, h3 { break-after: avoid; } tr { break-inside: avoid; }
 }

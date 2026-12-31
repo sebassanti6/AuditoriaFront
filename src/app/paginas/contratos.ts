@@ -4,11 +4,12 @@ import { Api, Sesion, guardarArchivo } from '../core/api';
 import { CONTRATO } from '../core/campos';
 import { fecha, mensaje, millones } from '../core/formato';
 import { Dialogo } from '../ui/dialogo';
+import { Hoja } from '../ui/hoja';
 import { Columna, Crud } from '../ui/tabla';
 
 @Component({
   selector: 'app-contratos',
-  imports: [Crud, RouterLink],
+  imports: [Crud, Hoja, RouterLink],
   template: `
     <header class="cab">
       <div><h1>Contratos</h1><p class="tenue">Carga los contratos de una entidad y revisa las señales de riesgo antes de elegir la muestra.</p></div>
@@ -20,9 +21,9 @@ import { Columna, Crud } from '../ui/tabla';
       @if (d.contratos.length) {
         <div class="dos">
           <section class="bloque">
-            <div class="bloque-cab"><div><h2>Señales de riesgo</h2><p class="tenue">Orientan la revisión. Ninguna prueba por sí sola una irregularidad.</p></div></div>
+            <div class="bloque-cab"><div><h2>Señales de riesgo</h2><p class="tenue">Orientan la revisión. Ninguna prueba por sí sola una irregularidad.</p></div><button type="button" class="btn" (click)="verInforme()" [disabled]="armando()">Ver informe</button></div>
             @if (d.alertas.length) {
-              <ul class="lista">@for (a of d.alertas; track $index) { <li><div><strong>{{ a.regla }}</strong><p>{{ a.detalle }}</p><p class="tenue">{{ a.contratos.length === 1 ? 'Contrato' : 'Contratos' }} {{ a.contratos.join(', ') }}</p></div><span class="chip" [class.mal]="a.gravedad === 'Alta'" [class.ojo]="a.gravedad === 'Media'">{{ a.gravedad }}</span></li> }</ul>
+              <ul class="lista">@for (a of d.alertas; track $index) { <li><div><strong>{{ a.regla }}</strong><p>{{ a.detalle }}</p><p class="tenue">{{ a.contratos.length === 1 ? 'Contrato' : 'Contratos' }} {{ a.contratos.join(', ') }}. Riesgo fiscal por revisar: {{ a.riesgo }}.</p></div><span class="chip" [class.mal]="a.gravedad === 'Alta'" [class.ojo]="a.gravedad === 'Media'">{{ a.gravedad }}</span></li> }</ul>
             } @else { <p class="vacio">No se encontraron señales con las reglas actuales.</p> }
           </section>
           <div>
@@ -43,6 +44,11 @@ import { Columna, Crud } from '../ui/tabla';
           </div>
         </div>
       }
+    }
+    @if (informe(); as i) {
+      <section class="bloque no-imprimir"><div class="bloque-cab"><div><h2 id="informe" tabindex="-1">Informe de analítica</h2>@if (s.perfil()?.ia) { <p class="tenue">El asistente puede agregar una lectura de los resultados. Solo recibe totales y tipos de señal, sin nombres ni números de contrato.</p> }</div>
+        <div class="fila-btn">@if (s.perfil()?.ia) { <button type="button" class="btn" (click)="verInforme(true)" [disabled]="armando()">{{ armando() ? 'Un momento…' : 'Agregar lectura del asistente' }}</button> }<button type="button" class="btn" (click)="informe.set(null)">Cerrar informe</button></div></div></section>
+      <app-hoja [informe]="i" [sufijo]="sujeto()" />
     }
     @if (sujeto()) {
       @for (id of [sujeto()]; track id) {
@@ -70,6 +76,8 @@ export class Contratos {
   protected readonly errores = signal<string[]>([]);
   protected readonly ocupado = signal(false);
   protected readonly muestra = signal(0);
+  protected readonly informe = signal<any>(null);
+  protected readonly armando = signal(false);
   protected readonly columnas: Columna[] = [
     { l: 'Contrato', v: (f) => f.numero, sub: (f) => f.objeto ?? '' },
     { l: 'Contratista', v: (f) => f.contratista },
@@ -81,8 +89,19 @@ export class Contratos {
   constructor() {
     this.api.get<any[]>('/matriz-riesgo').then((l) => { this.sujetos.set(l); this.listo.set(true); if (l[0]) this.elegir(l[0].id); }, (e) => this.error.set(mensaje(e)));
   }
-  protected elegir(id: number) { this.sujeto.set(id); this.d.set(null); this.errores.set([]); this.muestra.set(0); void this.cargar(); }
+  protected elegir(id: number) { this.sujeto.set(id); this.d.set(null); this.informe.set(null); this.errores.set([]); this.muestra.set(0); void this.cargar(); }
+  protected async verInforme(conAsistente = false) {
+    const id = this.sujeto();
+    this.armando.set(true);
+    try {
+      const i = await (conAsistente ? this.api.post(`/ia/analitica/${id}`) : this.api.get(`/analitica/${id}/informe`));
+      if (id !== this.sujeto()) return;
+      this.informe.set(i);
+      setTimeout(() => { const t = document.getElementById('informe'); t?.scrollIntoView(); t?.focus(); });
+    } catch (e) { this.dlg.avisar(mensaje(e), true); } finally { this.armando.set(false); }
+  }
   protected async cargar() {
+    this.informe.set(null);
     const id = this.sujeto();
     try { const d = await this.api.get(`/analitica/${id}`); if (id === this.sujeto()) this.d.set(d); } catch (e) { this.error.set(mensaje(e)); }
   }

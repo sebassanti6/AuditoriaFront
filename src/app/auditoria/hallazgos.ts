@@ -1,6 +1,8 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { Api, Sesion } from '../core/api';
 import { ESTADOS_HALLAZGO, hallazgo } from '../core/campos';
+import { opcionesPapeles } from './papeles';
+import { partes } from '../ui/campos';
 import { mensaje, pesos } from '../core/formato';
 import { Dialogo } from '../ui/dialogo';
 
@@ -18,6 +20,7 @@ import { Dialogo } from '../ui/dialogo';
           <header><h3><button type="button" class="enlace" (click)="editar(h)">{{ h.titulo }}</button></h3>@if (s.puedeEditar()) { <div class="fila-btn" style="flex-wrap:nowrap"><button type="button" class="icono" [attr.aria-label]="'Editar ' + h.titulo" title="Editar" (click)="editar(h)"><span class="ms" aria-hidden="true">edit</span></button><button type="button" class="icono" [attr.aria-label]="'Eliminar ' + h.titulo" title="Eliminar" (click)="borrar(h)"><span class="ms" aria-hidden="true">delete</span></button></div> }</header>
           <div class="chips"><span class="chip" [class.bien]="h.estado === 'hallazgo'" [class.ojo]="h.estado === 'observacion'">{{ ESTADOS[h.estado] }}</span>@for (i of incidencias(h); track i) { <span class="chip">{{ i }}</span> }@if (h.cuantia) { <strong>{{ pesos(h.cuantia) }}</strong> }</div>
           <p>{{ h.condicion || 'Falta describir la condición.' }}</p>
+          @if (h.papeles) { <p class="tenue">Soporte: {{ h.papeles }}</p> }
           @if (avisos(h).length) { <div class="nota">@for (x of avisos(h); track x) { <div>{{ x }}</div> }</div> }
         </article>
       } @empty { <p class="{{ filas() ? 'vacio' : 'tenue' }}">{{ filas() ? 'Aún no hay observaciones.' : error() ? '' : 'Cargando…' }}</p> }
@@ -44,15 +47,18 @@ export class Hallazgos {
       c?.sinRegistrar.length ? `Cita normas que no están en la pestaña Normas: ${c.sinRegistrar.join(', ')}.` : '',
       c?.sinNorma ? 'El criterio no cita una norma con su número.' : '',
       h.fiscal && !h.cuantia ? 'Falta la cuantía del daño.' : '',
+      h.estado !== 'desvirtuado' && !partes(h.papeles).length ? 'Falta indicar el papel de trabajo que lo soporta.' : '',
     ].filter(Boolean);
   }
   ngOnInit() { void this.cargar(); }
   private async cargar() { try { this.filas.set(await this.api.get('/hallazgos', { auditoriaId: this.auditoria().id })); } catch (e) { this.error.set(mensaje(e)); } }
   protected async editar(h?: any, texto?: string) {
-    if (!this.s.puedeEditar()) return this.dlg.ver(h.titulo, hallazgo(this.auditoria().tipo), h);
     const auditoriaId = this.auditoria().id;
+    let campos;
+    try { campos = hallazgo(this.auditoria().tipo, opcionesPapeles(await this.api.get('/papeles', { auditoriaId }))); } catch (e) { return this.dlg.avisar(mensaje(e), true); }
+    if (!this.s.puedeEditar()) return this.dlg.ver(h.titulo, campos, h);
     const r = await this.dlg.formulario({
-      titulo: h?.id ? 'Editar hallazgo' : 'Agregar observación', texto, campos: hallazgo(this.auditoria().tipo), valor: { estado: 'observacion', efectoTipo: 'incorreccion', ...h },
+      titulo: h?.id ? 'Editar hallazgo' : 'Agregar observación', texto, campos, valor: { estado: 'observacion', efectoTipo: 'incorreccion', ...h },
       guardar: (v) => (h?.id ? this.api.put(`/hallazgos/${h.id}`, v) : this.api.post('/hallazgos', { ...v, auditoriaId })),
     });
     if (r) { this.dlg.avisar('Guardado'); await this.cargar(); this.cambio.emit(); }

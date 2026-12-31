@@ -4,14 +4,19 @@ export interface Opcion { valor: string | number; texto: string; }
 export interface Campo {
   k: string;
   l: string;
-  t: 'texto' | 'largo' | 'num' | 'dinero' | 'fecha' | 'sel' | 'bool' | 'seccion' | 'clave' | 'correo';
+  t: 'texto' | 'largo' | 'num' | 'dinero' | 'fecha' | 'sel' | 'bool' | 'seccion' | 'varios' | 'clave' | 'correo';
   op?: Opcion[];
+  /** En 'varios', permite escribir opciones que no están en la lista. */
+  libre?: string;
   req?: boolean;
   max?: number;
   ayuda?: string;
   ancho?: boolean;
   si?: (v: any) => unknown;
 }
+
+/** Separa una lista guardada con comas, como las marcas o las referencias. */
+export const partes = (s: unknown): string[] => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 
 let serie = 0;
 
@@ -25,6 +30,12 @@ let serie = 0;
         <div class="seccion ancho"><h3>{{ c.l }}</h3>@if (c.ayuda) { <p class="tenue">{{ c.ayuda }}</p> }</div>
       } @else if (c.t === 'bool') {
         <label class="marca"><input type="checkbox" [checked]="!!v()[c.k]" [disabled]="bloqueado()" (change)="poner(c.k, $any($event.target).checked)" /><span>{{ c.l }}</span></label>
+      } @else if (c.t === 'varios') {
+        <fieldset class="campo ancho varios"><legend>{{ c.l }}</legend>
+          @if (c.ayuda) { <p class="ayuda">{{ c.ayuda }}</p> }
+          @for (o of c.op; track o.valor) { <label class="marca"><input type="checkbox" [checked]="partes(v()[c.k]).includes($any(o.valor))" [disabled]="bloqueado()" (change)="alternar(c, $any(o.valor), $any($event.target).checked)" /><span>{{ o.texto }}</span></label> }
+          @if (c.libre) { <label [for]="id + c.k">{{ c.libre }}</label><input [id]="id + c.k" type="text" autocomplete="off" [value]="otras(c)" [disabled]="bloqueado()" (change)="ponerOtras(c, $any($event.target).value)" /> }
+        </fieldset>
       } @else {
         <div class="campo" [class.ancho]="c.ancho || c.t === 'largo'">
           <label [for]="id + c.k">{{ c.l }}@if (c.req) { <span class="req">(obligatorio)</span> }</label>
@@ -74,6 +85,14 @@ export class Campos {
     const v = this.v()[c.k];
     return this.vacio(c) || c.op!.some((o) => o.valor === v) ? c.op! : [...c.op!, { valor: v, texto: String(v) }];
   }
+  protected readonly partes = partes;
+  private deLista(c: Campo) { return partes(this.v()[c.k]).filter((x) => c.op!.some((o) => o.valor === x)); }
+  protected otras(c: Campo) { return partes(this.v()[c.k]).filter((x) => !c.op!.some((o) => o.valor === x)).join(', '); }
+  protected alternar(c: Campo, valor: string, si: boolean) {
+    const l = partes(this.v()[c.k]).filter((x) => x !== valor);
+    this.poner(c.k, (si ? [...l, valor] : l).join(', '));
+  }
+  protected ponerOtras(c: Campo, texto: string) { this.poner(c.k, [...new Set([...this.deLista(c), ...partes(texto)])].join(', ')); }
   protected poner(k: string, v: unknown) {
     this.v.set({ ...this.v(), [k]: v });
     this.cambio.emit(this.v());

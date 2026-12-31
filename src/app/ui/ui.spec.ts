@@ -4,6 +4,10 @@ import { fecha, millones, numero, tono } from '../core/formato';
 import { hallazgo } from '../core/campos';
 import { Evaluacion } from '../auditoria/evaluacion';
 import { Hallazgos } from '../auditoria/hallazgos';
+import { Papeles } from '../auditoria/papeles';
+import { Contratos } from '../paginas/contratos';
+import { provideRouter } from '@angular/router';
+import { papel } from '../core/campos';
 import { Informes } from '../auditoria/informes';
 import { Campo, Campos } from './campos';
 import { Dialogo, DialogoHost } from './dialogo';
@@ -22,7 +26,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   api = { get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({ id: 1 }), put: vi.fn().mockResolvedValue({ id: 1 }), borrar: vi.fn().mockResolvedValue(null) };
-  TestBed.configureTestingModule({ providers: [{ provide: Api, useValue: api }] });
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: Api, useValue: api }] });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -58,6 +62,20 @@ describe('campos', () => {
     expect(ultimo()).toEqual({ n: 1 });
     escribir(e, 'select', '');
     expect(ultimo()).toEqual({ n: 0 });
+  });
+  it('las marcas se eligen de la lista y admiten las propias del equipo', async () => {
+    const { e, ultimo } = await crear(papel([{ valor: 'PT-002', texto: 'PT-002. Dos' }]), { marcas: '✓ Verificado, § Propia', referencias: '' });
+    const casilla = (t: string) => [...e.querySelectorAll('label')].find((l) => l.textContent!.includes(t))!.querySelector('input')!;
+    expect(casilla('Verificado').checked).toBe(true);
+    casilla('Sumado').click();
+    expect(ultimo().marcas).toBe('✓ Verificado, § Propia, Σ Sumado');
+    casilla('✓ Verificado').click();
+    const otras = e.querySelector('fieldset input[type=text]') as HTMLInputElement;
+    expect(otras.value).toBe('§ Propia');
+    otras.value = '§ Propia, ¤ Nueva'; otras.dispatchEvent(new Event('change'));
+    expect(ultimo().marcas).toBe('Σ Sumado, § Propia, ¤ Nueva');
+    casilla('PT-002').click();
+    expect(ultimo().referencias).toBe('PT-002');
   });
   it('un número borrado queda vacío, no en cero', async () => {
     const { e, ultimo } = await crear([{ k: 'n', l: 'N', t: 'num', max: 100 }], { n: 80 });
@@ -142,6 +160,34 @@ describe('listas', () => {
 });
 
 describe('auditoría', () => {
+  it('las referencias se ven en los dos sentidos, con los hallazgos que soportan', async () => {
+    entrar('auditor');
+    api.get.mockImplementation(async (r: string) => (r === '/papeles' ? [{ id: 1, codigo: 'PT-001', nombre: 'Uno', referencias: '', version: 1 }, { id: 2, codigo: 'PT-002', nombre: 'Dos', referencias: 'PT-001', version: 1 }] : [{ titulo: 'Pago', papeles: 'PT-001' }]));
+    const f = TestBed.createComponent(Papeles);
+    f.componentRef.setInput('auditoriaId', 1);
+    await f.whenStable(); await esperar(); await f.whenStable();
+    const [uno, dos] = [...f.nativeElement.querySelectorAll('article')].map((x) => x.textContent!.replace(/\s+/g, ' '));
+    expect(uno).toContain('Viene de: PT-002');
+    expect(uno).toContain('Soporta: Pago');
+    expect(dos).toContain('Va a: PT-001');
+  });
+
+  it('el informe de analítica se abre y no ofrece el asistente si está apagado', async () => {
+    entrar('consulta');
+    const inf = { titulo: 'Informe de analítica', encabezado: [], avisos: [], secciones: [], nota: '' };
+    const alerta = { regla: 'Sin supervisor registrado', gravedad: 'Media', detalle: 'd', contratos: ['C-1'], riesgo: 'Recibo sin utilidad' };
+    api.get.mockImplementation(async (r: string) => (r.endsWith('/informe') ? inf : r.startsWith('/analitica') ? { contratos: [{}], alertas: [alerta], modalidades: [], total: 0 } : r === '/matriz-riesgo' ? [{ id: 4, nombre: 'M' }] : []));
+    const f = TestBed.createComponent(Contratos);
+    await f.whenStable(); await esperar(); await f.whenStable();
+    const e: HTMLElement = f.nativeElement;
+    expect(e.textContent).toContain('Recibo sin utilidad');
+    HTMLElement.prototype.scrollIntoView ??= () => undefined;
+    boton(e, 'Ver informe')!.click(); await esperar(); await f.whenStable();
+    expect(api.get).toHaveBeenCalledWith('/analitica/4/informe');
+    expect(e.querySelector('.hoja h1')!.textContent).toBe('Informe de analítica');
+    expect(boton(e, 'Agregar lectura del asistente')).toBeUndefined();
+  });
+
   it('avisa lo que le falta a un hallazgo', async () => {
     entrar('auditor');
     api.get.mockResolvedValue([{ id: 1, titulo: 'H', condicion: 'c', criterio: 'Ley 1 de 2000', causa: '', efecto: ' ', fiscal: true, cuantia: 0, estado: 'observacion' }]);
@@ -150,7 +196,7 @@ describe('auditoría', () => {
     f.componentRef.setInput('ev', { criterios: { 1: { citadas: ['Ley 1 de 2000'], sinRegistrar: ['Ley 1 de 2000'], sinNorma: false } } });
     await f.whenStable(); await esperar(); await f.whenStable();
     const t = f.nativeElement.textContent;
-    for (const x of ['Falta: causa, efecto.', 'Ley 1 de 2000', 'Falta la cuantía']) expect(t).toContain(x);
+    for (const x of ['Falta: causa, efecto.', 'Ley 1 de 2000', 'Falta la cuantía', 'papel de trabajo que lo soporta']) expect(t).toContain(x);
   });
 
   it('la evaluación marca cambios sin guardar y los conserva si falla', async () => {

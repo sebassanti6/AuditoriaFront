@@ -43,13 +43,14 @@ export const auditoria = (sujetos: Opcion[], nueva: boolean): Campo[] => [
 
 const TRES = op([1, 'Adecuado'], [2, 'Parcial'], [3, 'Inadecuado']);
 const conControl = (v: any) => !!v.control?.trim();
-export const riesgo = (tipo: string): Campo[] => [
+export const riesgo = (tipo: string, catalogo: { id: number; grupo: string; texto: string }[] = []): Campo[] => [
   ...(tipo === 'AFGR' ? [{ k: 'macroproceso', l: 'Macroproceso', t: 'sel', req: true, op: op(['financiero', 'Financiero'], ['presupuestal', 'Presupuestal y resultados']) } as Campo] : []),
   { k: 'proceso', l: 'Proceso', t: 'texto', req: true },
   { k: 'descripcion', l: 'Riesgo', t: 'largo', ayuda: '¿Qué podría salir mal?' },
   { k: 'recorrido', l: 'Prueba de recorrido', t: 'largo', ayuda: '¿Qué operación seguiste de principio a fin y qué viste?' },
   { k: 'probabilidad', l: 'Probabilidad', t: 'sel', req: true, op: op([1, 'Baja'], [2, 'Media'], [3, 'Alta']) },
   { k: 'impacto', l: 'Impacto', t: 'sel', req: true, op: op([1, 'Bajo'], [2, 'Medio'], [3, 'Alto']) },
+  ...(catalogo.length ? [{ k: 'puntoFiscal', l: 'Riesgo fiscal asociado', t: 'sel', ancho: true, op: catalogo.map((x) => ({ valor: x.id, texto: `${x.grupo}: ${x.texto}` })), ayuda: 'Del catálogo de Función Pública. Déjalo vacío si ninguno aplica.' } as Campo] : []),
   { k: 'fraude', l: 'Es un riesgo de fraude', t: 'bool' },
   { k: '_control', l: 'Control de la entidad', t: 'seccion' },
   { k: 'control', l: 'Control', t: 'largo', ayuda: 'Si no hay control, deja este campo vacío: el diseño y la eficiencia quedan en 3.' },
@@ -68,12 +69,13 @@ export const FUENTE: Campo[] = [
   { k: 'contenido', l: 'Qué exige', t: 'largo' },
 ];
 
-export const hallazgo = (tipo: string): Campo[] => [
+export const hallazgo = (tipo: string, papeles: Opcion[] = []): Campo[] => [
   { k: 'titulo', l: 'Título', t: 'texto', req: true, ancho: true },
   { k: 'condicion', l: 'Condición', t: 'largo', ayuda: '¿Qué encontraste? Hechos, fechas y cifras.' },
   { k: 'criterio', l: 'Criterio', t: 'largo', ayuda: '¿Qué debía cumplirse? Cita la norma con número y año.' },
   { k: 'causa', l: 'Causa', t: 'largo', ayuda: '¿Por qué pasó? No basta con decir que no se cumplió la norma.' },
   { k: 'efecto', l: 'Efecto', t: 'largo', ayuda: '¿Qué consecuencia tuvo o puede tener?' },
+  ...(papeles.length ? [{ k: 'papeles', l: 'Papeles de trabajo que lo soportan', t: 'varios', op: papeles } as Campo] : []),
   { k: '_incidencia', l: 'Incidencia', t: 'seccion', ayuda: 'Todo hallazgo es administrativo. Marca las demás que apliquen.' },
   { k: 'fiscal', l: 'Fiscal', t: 'bool' },
   { k: 'disciplinario', l: 'Disciplinaria', t: 'bool' },
@@ -102,11 +104,13 @@ export const BENEFICIO: Campo[] = [
   { k: 'valor', l: 'Valor', t: 'dinero', si: (v) => v.tipo !== 'cualificable' },
   { k: 'descripcion', l: 'Descripción', t: 'largo', req: true },
 ];
-export const PAPEL: Campo[] = [
+/** Marcas de uso común. La guía deja que cada equipo defina las suyas en mesa de trabajo. */
+export const MARCAS: Opcion[] = ['✓ Verificado', 'Σ Sumado', '© Cotejado con el documento original', '≠ Presenta diferencias', '○ Confirmado con un tercero', '◊ Inspeccionado en el sitio', '? Pendiente de soporte'].map((x) => ({ valor: x, texto: x }));
+export const papel = (otros: Opcion[]): Campo[] => [
   { k: 'nombre', l: 'Nombre', t: 'texto', req: true, ancho: true },
   { k: 'contenido', l: 'Procedimiento, resultado y conclusión', t: 'largo' },
-  { k: 'marcas', l: 'Marcas de auditoría', t: 'texto', ayuda: 'Ejemplo: ✓ Verificado, Σ Sumado' },
-  { k: 'referencias', l: 'Referencias cruzadas', t: 'texto', ayuda: 'Ejemplo: PT-002, PT-005' },
+  { k: 'marcas', l: 'Marcas de auditoría', t: 'varios', op: MARCAS, libre: 'Otras marcas del equipo, separadas por coma' },
+  ...(otros.length ? [{ k: 'referencias', l: 'Referencias cruzadas', t: 'varios', op: otros, ayuda: 'Papeles relacionados con este.' } as Campo] : []),
 ];
 export const MEMORIA: Campo[] = [
   { k: 'tema', l: 'Tema', t: 'texto', req: true, ancho: true },
