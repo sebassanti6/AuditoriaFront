@@ -1,12 +1,10 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { DialogoHost } from './ui/dialogo';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.scss',
-  templateUrl: './app.html',
+  imports: [RouterOutlet, DialogoHost],
+  template: '<router-outlet /><app-dialogo />',
 })
-export class App {
-  protected readonly title = signal('auditoria-front');
-}
+export class App {}
